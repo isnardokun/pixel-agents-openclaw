@@ -7,6 +7,7 @@ import {
   drawServerRack, drawWhiteboard, drawCorkboard, drawBookshelf,
   drawFilingCabinet, drawCoffeeStation, drawPlant, drawMeetingTable,
   drawWaterCooler, drawCeilingLight, drawClock,
+  drawHardwarePanel,
   SPRITE_SIZE,
 } from './sprites';
 import { drawBubble } from './bubbles';
@@ -262,6 +263,7 @@ export class Renderer {
 
     // Left side furniture
     drawServerRack(ctx, 4, 22, frame);
+    drawHardwarePanel(ctx, 4, 105, this.tracker.getHardware(), frame);
     drawWhiteboard(ctx, 20, 22);
     drawPlant(ctx, 3, 143, false);
 
@@ -324,6 +326,16 @@ export class Renderer {
     ctx.fillStyle = '#AAAACC';
     ctx.font = `${3.5 * S}px monospace`;
     ctx.fillText(timeStr, 4 * S, barY + 8 * S);
+
+    // Hardware stats after clock
+    const hw = this.tracker.getHardware();
+    if (hw) {
+      let hwStr = `CPU ${hw.cpu.pct}% · RAM ${hw.mem.pct}%`;
+      if (hw.gpu) hwStr += ` · GPU ${hw.gpu.utilPct}% ${hw.gpu.tempC}°C`;
+      ctx.fillStyle = '#666688';
+      ctx.font = `${2.5 * S}px monospace`;
+      ctx.fillText(hwStr, 28 * S, barY + 8 * S);
+    }
 
     const agents = this.tracker.getAll();
     let nextJob: { name: string; time: number } | null = null;

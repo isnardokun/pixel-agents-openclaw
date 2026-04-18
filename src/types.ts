@@ -8,7 +8,15 @@ export interface CronJobState {
   summary: string;
   durationMs: number;
   nextRunAtMs: number | null;
+  lastRunAtMs: number | null;
   consecutiveErrors: number;
+}
+
+export interface HardwareState {
+  cpu: { loadAvg: number[]; count: number; pct: number };
+  mem: { totalBytes: number; usedBytes: number; pct: number };
+  gpu: { name: string; utilPct: number; memUsedMB: number; memTotalMB: number; tempC: number } | null;
+  ollama: { models: string[]; busy: boolean };
 }
 
 export interface Bubble {

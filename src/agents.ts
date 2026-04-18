@@ -1,14 +1,17 @@
 // Agent state tracker — derives visual state from gateway health + cron file data
 
 import { GatewayConnection } from './gateway';
-import { AgentState, Bubble, CronJobState } from './types';
+import { AgentState, Bubble, CronJobState, HardwareState } from './types';
 import { AgentLayout, computeLayout, agentColor, agentEmoji } from './layout';
 import type { AgentConfig } from './panel';
 
-const ACTIVE_WINDOW    = 60 * 1000;       // 60s  → working
-const IDLE_TIMEOUT     = 10 * 60 * 1000;  // 10m  → sleeping
-const BUBBLE_DURATION  = 20 * 1000;       // 20s  bubble
-const CRON_POLL_INTERVAL = 30 * 1000;     // 30s  cron poll
+const ACTIVE_WINDOW      = 5 * 60 * 1000;        // 5 min  → working
+const IDLE_TIMEOUT       = 2 * 60 * 60 * 1000;   // 2 h    → sleeping
+const CRON_RECENT        = 10 * 60 * 1000;        // 10 min: cron just ran → still "working"
+const CRON_OVERDUE_MAX   = 30 * 60 * 1000;        // 30 min: scheduled but no completion yet
+const BUBBLE_DURATION    = 20 * 1000;             // 20s  bubble
+const CRON_POLL_INTERVAL = 30 * 1000;             // 30s  cron poll
+const HW_POLL_INTERVAL   = 10 * 1000;             // 10s  hardware poll
 
 export class AgentTracker {
   private agents = new Map<string, AgentState>();
@@ -16,7 +19,9 @@ export class AgentTracker {
   private agentConfigs = new Map<string, AgentConfig>();
   private onChange: () => void;
   private cronPollTimer: number | null = null;
+  private hwPollTimer: number | null = null;
   private lastCronStates = new Map<string, string>();
+  private hardware: HardwareState | null = null;
 
   constructor(onChange: () => void) {
     this.onChange = onChange;
@@ -38,6 +43,10 @@ export class AgentTracker {
     return this.agentConfigs.get(id) ?? null;
   }
 
+  getHardware(): HardwareState | null {
+    return this.hardware;
+  }
+
   connectToGateway(gw: GatewayConnection): void {
     gw.on('connected', async () => {
       try {
@@ -51,6 +60,8 @@ export class AgentTracker {
       this.recalcStates();
       this.onChange();
       this.startCronPoll();
+      await this.fetchHardware();
+      this.startHardwarePoll();
     });
 
     gw.on('health.update', (health: any) => {
@@ -61,6 +72,7 @@ export class AgentTracker {
 
     gw.on('disconnected', () => {
       this.stopCronPoll();
+      this.stopHardwarePoll();
     });
   }
 
@@ -147,6 +159,7 @@ export class AgentTracker {
         summary: state.lastSummary ?? '',
         durationMs: state.lastDurationMs ?? 0,
         nextRunAtMs: state.nextRunAtMs ?? null,
+        lastRunAtMs: state.lastRunAtMs ?? null,
         consecutiveErrors: state.consecutiveErrors ?? 0,
       } satisfies CronJobState);
 
@@ -203,17 +216,64 @@ export class AgentTracker {
     for (const agent of this.agents.values()) {
       if (agent.bubble && now > agent.bubble.expiresAt) agent.bubble = null;
 
+      // 1. error
       const hasError = agent.cronJobs.some(j => j.consecutiveErrors >= 1 && j.status === 'error');
       if (hasError) { agent.visualState = 'error'; continue; }
 
+      // 2. working — any of:
+      //   a. lastActivity within ACTIVE_WINDOW
       const elapsed = now - agent.lastActivity;
-      if (agent.lastActivity > 0 && elapsed < ACTIVE_WINDOW) {
+      const recentActivity = agent.lastActivity > 0 && elapsed < ACTIVE_WINDOW;
+
+      //   b. any cronJob.lastRunAtMs ran < CRON_RECENT ago
+      const cronJustRan = agent.cronJobs.some(j =>
+        j.lastRunAtMs !== null && (now - j.lastRunAtMs) < CRON_RECENT
+      );
+
+      //   c. scheduled time passed, no completion yet (probably running)
+      const cronOverdue = agent.cronJobs.some(j =>
+        j.nextRunAtMs !== null &&
+        j.nextRunAtMs < now &&
+        (now - j.nextRunAtMs) < CRON_OVERDUE_MAX &&
+        (j.lastRunAtMs === null || j.lastRunAtMs < j.nextRunAtMs)
+      );
+
+      if (recentActivity || cronJustRan || cronOverdue) {
         agent.visualState = 'working'; continue;
       }
+
+      // 3. sleeping
       if (agent.lastActivity > 0 && elapsed > IDLE_TIMEOUT) {
         agent.visualState = 'sleeping'; continue;
       }
+
+      // 4. idle (fallback)
       agent.visualState = 'idle';
+    }
+  }
+
+  private async fetchHardware(): Promise<void> {
+    try {
+      const resp = await fetch('/api/hardware');
+      if (!resp.ok) return;
+      this.hardware = await resp.json();
+    } catch (e) {
+      console.warn('[agents] Hardware fetch failed:', e);
+    }
+  }
+
+  private startHardwarePoll(): void {
+    this.stopHardwarePoll();
+    this.hwPollTimer = window.setInterval(async () => {
+      await this.fetchHardware();
+      this.onChange();
+    }, HW_POLL_INTERVAL);
+  }
+
+  private stopHardwarePoll(): void {
+    if (this.hwPollTimer) {
+      clearInterval(this.hwPollTimer);
+      this.hwPollTimer = null;
     }
   }
 

@@ -73,3 +73,39 @@ This project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `types.ts` — `AgentId` is now `string` (open), not a fixed union; `AgentState` includes `secondaryColor`
 - `agents.ts` — agents discovered dynamically from gateway health; `getLayouts()` replaces hardcoded `AGENT_VISUALS`; fetches `/api/agents` on connect
 - `renderer.ts` — uses `tracker.getLayouts()` per frame; click + mousemove handlers added
+
+---
+
+## [1.2.0] — 2026-04-18
+
+### Fixed
+
+- **Activity detection completely rewritten** — previous 60-second window was too narrow; a cron job that ran for 79 seconds would already show as idle/sleeping by the next poll
+
+### Changed
+
+- `ACTIVE_WINDOW`: 60s → **5 minutes** (recent session activity)  
+- `IDLE_TIMEOUT`: 10 minutes → **2 hours** (time with no activity before going to sleep)
+- New constant `CRON_RECENT = 10 min`: if a cron job completed in the last 10 minutes → agent is `working`
+- New constant `CRON_OVERDUE_MAX = 30 min`: if `nextRunAtMs` has passed AND `lastRunAtMs` predates it → job is in-flight → agent is `working`
+
+Detection priority chain is now:
+1. `error` — any cron job with `consecutiveErrors ≥ 1` AND `status === 'error'`
+2. `working` — session active in last 5 min, OR cron ran < 10 min ago, OR scheduled cron is overdue (probably still running)
+3. `sleeping` — last activity older than 2 hours
+4. `idle` — fallback
+
+### Added
+
+- **Hardware monitoring panel** — pixel-art wall-mounted display below the server rack showing:
+  - CPU utilization bar (green → red above 85%)
+  - RAM fill bar (amber → red above 85%)
+  - GPU utilization bar (blue → red above 80%), with glow animation when active
+  - VRAM fill bar (purple → red above 90%)
+  - Ollama loaded model name with blinking indicator when busy
+  - GPU temperature warning when > 70°C
+- **`/api/hardware` Vite proxy** — reads `/proc/loadavg`, `/proc/meminfo`, `nvidia-smi`, and Ollama `/api/ps`
+- **Status bar hardware stats** — shows `CPU XX% · RAM XX% · GPU XX% YY°C` after the clock
+- `CronJobState.lastRunAtMs` field — stored for overdue detection
+- `HardwareState` type in `types.ts`
+- Hardware polled every 10 seconds; stops when gateway disconnects

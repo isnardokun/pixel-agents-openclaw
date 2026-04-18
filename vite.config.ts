@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite';
 import { readFileSync, readdirSync, statSync } from 'fs';
+import { execSync } from 'child_process';
 import { join } from 'path';
 
 const OPENCLAW_DIR = '/home/ram/.openclaw';
@@ -35,6 +36,52 @@ export default defineConfig({
           } catch {
             res.statusCode = 500;
             res.end(JSON.stringify({ error: 'Failed to read config', token: '' }));
+          }
+        });
+
+        // /api/hardware — CPU, memory, GPU, Ollama status
+        server.middlewares.use('/api/hardware', (_req, res) => {
+          try {
+            // CPU load
+            const loadAvg = readFileSync('/proc/loadavg', 'utf-8').trim().split(' ');
+            const cpuCount = parseInt(execSync('nproc').toString().trim(), 10);
+
+            // Memory
+            const memInfo = readFileSync('/proc/meminfo', 'utf-8');
+            const memTotal = parseInt(memInfo.match(/MemTotal:\s+(\d+)/)?.[1] ?? '0') * 1024;
+            const memAvail = parseInt(memInfo.match(/MemAvailable:\s+(\d+)/)?.[1] ?? '0') * 1024;
+            const memUsed = memTotal - memAvail;
+
+            // GPU via nvidia-smi (may fail if no GPU)
+            let gpu = null;
+            try {
+              const gpuOut = execSync('nvidia-smi --query-gpu=name,utilization.gpu,memory.used,memory.total,temperature.gpu --format=csv,noheader,nounits', { timeout: 2000 }).toString().trim();
+              const [name, util, memUsedMB, memTotalMB, temp] = gpuOut.split(', ').map((s: string) => s.trim());
+              gpu = { name, utilPct: parseInt(util), memUsedMB: parseInt(memUsedMB), memTotalMB: parseInt(memTotalMB), tempC: parseInt(temp) };
+            } catch {}
+
+            // Ollama loaded models
+            let ollamaModels: string[] = [];
+            try {
+              const ollamaRes = execSync('curl -s --max-time 1 http://localhost:11434/api/ps', { timeout: 2000 }).toString();
+              const ollamaData = JSON.parse(ollamaRes);
+              ollamaModels = (ollamaData.models ?? []).map((m: any) => m.name ?? m.model ?? '');
+            } catch {}
+
+            const load1 = parseFloat(loadAvg[0]);
+            const cpuPct = Math.min(100, Math.round((load1 / cpuCount) * 100));
+
+            res.setHeader('Content-Type', 'application/json');
+            res.setHeader('Access-Control-Allow-Origin', '*');
+            res.end(JSON.stringify({
+              cpu: { loadAvg: loadAvg.slice(0, 3).map(parseFloat), count: cpuCount, pct: cpuPct },
+              mem: { totalBytes: memTotal, usedBytes: memUsed, pct: Math.round((memUsed / memTotal) * 100) },
+              gpu,
+              ollama: { models: ollamaModels, busy: ollamaModels.length > 0 },
+            }));
+          } catch (e: any) {
+            res.statusCode = 500;
+            res.end(JSON.stringify({ error: e.message }));
           }
         });
 

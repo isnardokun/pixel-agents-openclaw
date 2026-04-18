@@ -1,5 +1,5 @@
 // Procedural pixel art sprite generator
-import { VisualState } from './types';
+import { VisualState, HardwareState } from './types';
 
 const CHAR_W = 16;
 const CHAR_H = 24;
@@ -856,6 +856,159 @@ export function drawClock(ctx: CanvasRenderingContext2D, x: number, y: number): 
   ctx.fillRect(bx - 1 * s, by - 1 * s, 1 * s, 14 * s);
   ctx.fillRect(bx - 1 * s, by + 12 * s, 14 * s, 1 * s);
   ctx.fillRect(bx + 12 * s, by - 1 * s, 1 * s, 14 * s);
+}
+
+// ─── HARDWARE PANEL ───────────────────────────────────────────────────────────
+
+export function drawHardwarePanel(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  hw: HardwareState | null,
+  frame: number,
+): void {
+  const bx = x * s, by = y * s;
+  const pw = 50 * s, ph = 80 * s;
+
+  // Panel background
+  ctx.fillStyle = '#111120';
+  ctx.fillRect(bx, by, pw, ph);
+
+  // Panel border
+  ctx.fillStyle = '#2A2A44';
+  ctx.fillRect(bx, by, pw, 1 * s);
+  ctx.fillRect(bx, by, 1 * s, ph);
+  ctx.fillRect(bx + pw - 1 * s, by, 1 * s, ph);
+  ctx.fillRect(bx, by + ph - 1 * s, pw, 1 * s);
+
+  // Header bar
+  ctx.fillStyle = '#1A1A30';
+  ctx.fillRect(bx + 1 * s, by + 1 * s, pw - 2 * s, 9 * s);
+
+  // Header indicator dot
+  ctx.fillStyle = hw ? '#00CC44' : '#444466';
+  ctx.fillRect(bx + 3 * s, by + 3 * s, 3 * s, 3 * s);
+
+  // Header divider
+  ctx.fillStyle = '#2A2A44';
+  ctx.fillRect(bx + 1 * s, by + 10 * s, pw - 2 * s, 1 * s);
+
+  // "SYS MONITOR" label (pixel text using fillRect blocks)
+  ctx.fillStyle = '#9999CC';
+  ctx.font = `bold ${2.5 * s}px monospace`;
+  ctx.fillText('SYS MONITOR', bx + 8 * s, by + 8 * s);
+
+  if (!hw) {
+    // Offline indicator
+    ctx.fillStyle = '#444466';
+    ctx.font = `${2.5 * s}px monospace`;
+    ctx.fillText('OFFLINE', bx + 10 * s, by + 40 * s);
+    return;
+  }
+
+  // Helper: draw a labeled fill bar
+  // row: 0-based index of the bar
+  function drawBar(
+    label: string,
+    pct: number,
+    color: string,
+    rowIdx: number,
+    extraLabel?: string,
+  ): void {
+    const rowY = by + (13 + rowIdx * 14) * s;
+    const barX = bx + 2 * s;
+    const barW = pw - 4 * s;
+    const labelW = 10 * s;
+    const barInnerX = barX + labelW;
+    const barInnerW = barW - labelW - 8 * s;
+
+    // Row label
+    ctx.fillStyle = '#7777AA';
+    ctx.font = `${2 * s}px monospace`;
+    ctx.fillText(label, barX, rowY + 5 * s);
+
+    // Bar background
+    ctx.fillStyle = '#1E1E38';
+    ctx.fillRect(barInnerX, rowY, barInnerW, 6 * s);
+
+    // Bar fill
+    const fillW = Math.round((pct / 100) * barInnerW);
+    ctx.fillStyle = color;
+    ctx.fillRect(barInnerX, rowY, fillW, 6 * s);
+
+    // Pct text
+    ctx.fillStyle = '#AAAACC';
+    ctx.font = `${2 * s}px monospace`;
+    const pctStr = extraLabel ?? `${pct}%`;
+    ctx.fillText(pctStr, barInnerX + barInnerW + 2 * s, rowY + 5 * s);
+  }
+
+  // CPU bar
+  const cpuColor = '#00CC44';
+  drawBar('CPU', hw.cpu.pct, cpuColor, 0);
+
+  // RAM bar
+  const ramPct = hw.mem.pct;
+  const ramColor = ramPct > 85 ? '#FF4444' : '#FFAA00';
+  drawBar('RAM', ramPct, ramColor, 1);
+
+  // GPU util bar (row 2)
+  if (hw.gpu) {
+    const gpuUtilColor = hw.gpu.utilPct > 80 ? '#FF4444' : '#4488FF';
+    // GPU glow blink when util > 50%
+    if (hw.gpu.utilPct > 50 && frame % 4 < 2) {
+      ctx.globalAlpha = 0.15;
+      ctx.fillStyle = gpuUtilColor;
+      ctx.fillRect(bx + 1 * s, by + (13 + 2 * 14) * s - 1 * s, pw - 2 * s, 8 * s);
+      ctx.globalAlpha = 1;
+    }
+    drawBar('GPU', hw.gpu.utilPct, gpuUtilColor, 2, `${hw.gpu.utilPct}%`);
+
+    // VRAM bar (row 3)
+    const vramPct = Math.round((hw.gpu.memUsedMB / hw.gpu.memTotalMB) * 100);
+    const vramColor = vramPct > 90 ? '#FF4444' : '#9955FF';
+    drawBar('VRAM', vramPct, vramColor, 3);
+
+    // GPU temp warning
+    if (hw.gpu.tempC > 70) {
+      ctx.fillStyle = frame % 2 === 0 ? '#FF4444' : '#FF8800';
+      ctx.font = `${2 * s}px monospace`;
+      ctx.fillText(`GPU HOT ${hw.gpu.tempC}C`, bx + 3 * s, by + 70 * s);
+    } else {
+      ctx.fillStyle = '#555577';
+      ctx.font = `${2 * s}px monospace`;
+      ctx.fillText(`${hw.gpu.tempC}C`, bx + 3 * s, by + 70 * s);
+    }
+  } else {
+    // No GPU rows — show placeholder
+    ctx.fillStyle = '#333355';
+    ctx.font = `${2 * s}px monospace`;
+    ctx.fillText('GPU  N/A', bx + 2 * s, by + (13 + 2 * 14 + 5) * s);
+    ctx.fillText('VRAM N/A', bx + 2 * s, by + (13 + 3 * 14 + 5) * s);
+  }
+
+  // Ollama section
+  const ollamaY = by + 74 * s;
+  ctx.fillStyle = '#2A2A44';
+  ctx.fillRect(bx + 1 * s, ollamaY - 3 * s, pw - 2 * s, 1 * s);
+
+  if (hw.ollama.busy && hw.ollama.models.length > 0) {
+    // Blink when model is loaded
+    const visible = frame % 6 < 4;
+    if (visible) {
+      ctx.fillStyle = '#FFAA00';
+      ctx.font = `${2 * s}px monospace`;
+      const modelName = hw.ollama.models[0].substring(0, 16);
+      ctx.fillText(modelName, bx + 2 * s, ollamaY + 4 * s);
+    }
+    // Busy indicator dot
+    ctx.fillStyle = frame % 4 < 2 ? '#FFAA00' : '#886600';
+    ctx.fillRect(bx + pw - 6 * s, ollamaY, 3 * s, 3 * s);
+  } else {
+    ctx.fillStyle = '#333355';
+    ctx.font = `${2 * s}px monospace`;
+    ctx.fillText('OLLAMA IDLE', bx + 2 * s, ollamaY + 4 * s);
+  }
 }
 
 // ─── UTILS ────────────────────────────────────────────────────────────────────
