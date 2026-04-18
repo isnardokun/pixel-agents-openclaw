@@ -1,17 +1,18 @@
 // Agent state tracker — derives visual state from gateway health + cron file data
 
 import { GatewayConnection } from './gateway';
-import { AgentState, Bubble, CronJobState, HardwareState } from './types';
+import { AgentState, Bubble, CronJobState, HardwareState, ActivityType } from './types';
 import { AgentLayout, computeLayout, agentColor, agentEmoji } from './layout';
 import type { AgentConfig } from './panel';
 
-const ACTIVE_WINDOW      = 5 * 60 * 1000;        // 5 min  → working
-const IDLE_TIMEOUT       = 2 * 60 * 60 * 1000;   // 2 h    → sleeping
-const CRON_RECENT        = 10 * 60 * 1000;        // 10 min: cron just ran → still "working"
-const CRON_OVERDUE_MAX   = 30 * 60 * 1000;        // 30 min: scheduled but no completion yet
-const BUBBLE_DURATION    = 20 * 1000;             // 20s  bubble
-const CRON_POLL_INTERVAL = 30 * 1000;             // 30s  cron poll
-const HW_POLL_INTERVAL   = 10 * 1000;             // 10s  hardware poll
+const ACTIVE_WINDOW        = 5 * 60 * 1000;        // 5 min  → working
+const IDLE_TIMEOUT         = 2 * 60 * 60 * 1000;   // 2 h    → sleeping
+const CRON_RECENT          = 10 * 60 * 1000;        // 10 min: cron just ran → still "working"
+const CRON_OVERDUE_MAX     = 30 * 60 * 1000;        // 30 min: scheduled but no completion yet
+const BUBBLE_DURATION      = 20 * 1000;             // 20s  bubble
+const CRON_POLL_INTERVAL   = 30 * 1000;             // 30s  cron poll
+const HW_POLL_INTERVAL     = 10 * 1000;             // 10s  hardware poll
+const ACTIVITY_CHECK_INTERVAL = 15_000;             // 15s  activity check
 
 export class AgentTracker {
   private agents = new Map<string, AgentState>();
@@ -20,6 +21,8 @@ export class AgentTracker {
   private onChange: () => void;
   private cronPollTimer: number | null = null;
   private hwPollTimer: number | null = null;
+  private activityTimer: number | null = null;
+  private activityRng = Math.random.bind(Math);
   private lastCronStates = new Map<string, string>();
   private hardware: HardwareState | null = null;
 
@@ -62,6 +65,7 @@ export class AgentTracker {
       this.startCronPoll();
       await this.fetchHardware();
       this.startHardwarePoll();
+      this.startActivityTimer();
     });
 
     gw.on('health.update', (health: any) => {
@@ -73,6 +77,7 @@ export class AgentTracker {
     gw.on('disconnected', () => {
       this.stopCronPoll();
       this.stopHardwarePoll();
+      this.stopActivityTimer();
     });
   }
 
@@ -90,6 +95,7 @@ export class AgentTracker {
         cronJobs: [],
         bubble: null,
         tokenUsage: { input: 0, output: 0 },
+        activity: null,
       });
       // Maintain stable order: insert sorted by ID for determinism
       this.agentOrder.push(id);
@@ -274,6 +280,69 @@ export class AgentTracker {
     if (this.hwPollTimer) {
       clearInterval(this.hwPollTimer);
       this.hwPollTimer = null;
+    }
+  }
+
+  private startActivityTimer(): void {
+    this.stopActivityTimer();
+    this.activityTimer = window.setInterval(() => {
+      this.tickActivities();
+      this.onChange();
+    }, ACTIVITY_CHECK_INTERVAL);
+  }
+
+  private stopActivityTimer(): void {
+    if (this.activityTimer) {
+      clearInterval(this.activityTimer);
+      this.activityTimer = null;
+    }
+  }
+
+  private tickActivities(): void {
+    const now = Date.now();
+    const layouts = this.getLayouts();
+
+    for (const agent of this.agents.values()) {
+      // Clear finished activities
+      if (agent.activity) {
+        const { startedAt, walkMs, stayMs } = agent.activity;
+        if (now > startedAt + walkMs + stayMs + walkMs) {
+          agent.activity = null;
+        }
+        continue; // don't start new while one is running
+      }
+
+      // Only idle or sleeping agents do activities
+      if (agent.visualState !== 'idle' && agent.visualState !== 'sleeping') continue;
+
+      // 20% chance per 15s tick
+      if (this.activityRng() > 0.20) continue;
+
+      const layout = layouts.find(l => l.id === agent.id);
+      if (!layout) continue;
+
+      // Pick random activity
+      const types: ActivityType[] = ['coffee', 'water', 'stretch', 'whiteboard', 'meeting'];
+      const type = types[Math.floor(this.activityRng() * types.length)];
+
+      const targets: Record<ActivityType, { x: number; y: number }> = {
+        coffee:     { x: 162, y: 204 },
+        water:      { x: 319, y: 207 },
+        stretch:    { x: layout.deskX, y: layout.deskY },
+        whiteboard: { x: 55,  y: 36  },
+        meeting:    { x: 168, y: 120 },
+      };
+
+      agent.activity = {
+        type,
+        startedAt: now,
+        walkMs: type === 'stretch' ? 0 : 2500,
+        stayMs: 8000 + Math.floor(this.activityRng() * 6000),
+        targetX: targets[type].x,
+        targetY: targets[type].y,
+        deskX: layout.deskX,
+        deskY: layout.deskY,
+      };
     }
   }
 

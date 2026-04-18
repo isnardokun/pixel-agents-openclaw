@@ -46,6 +46,13 @@ export default defineConfig({
             const loadAvg = readFileSync('/proc/loadavg', 'utf-8').trim().split(' ');
             const cpuCount = parseInt(execSync('nproc').toString().trim(), 10);
 
+            // CPU model name
+            let cpuModel = 'CPU';
+            try {
+              const cpuInfo = readFileSync('/proc/cpuinfo', 'utf-8');
+              cpuModel = cpuInfo.match(/model name\s*:\s*(.+)/)?.[1]?.trim() ?? 'CPU';
+            } catch {}
+
             // Memory
             const memInfo = readFileSync('/proc/meminfo', 'utf-8');
             const memTotal = parseInt(memInfo.match(/MemTotal:\s+(\d+)/)?.[1] ?? '0') * 1024;
@@ -60,12 +67,33 @@ export default defineConfig({
               gpu = { name, utilPct: parseInt(util), memUsedMB: parseInt(memUsedMB), memTotalMB: parseInt(memTotalMB), tempC: parseInt(temp) };
             } catch {}
 
-            // Ollama loaded models
+            // GPU extra: power draw and clocks
+            let gpuExtra = null;
+            try {
+              const gpuFull = execSync('nvidia-smi --query-gpu=power.draw,clocks.gr,clocks.mem --format=csv,noheader,nounits', { timeout: 2000 }).toString().trim();
+              const [power, clockGr, clockMem] = gpuFull.split(', ').map((s: string) => parseFloat(s.trim()));
+              gpuExtra = { powerW: power, clockGrMhz: clockGr, clockMemMhz: clockMem };
+            } catch {}
+
+            // Ollama loaded models with VRAM per model
             let ollamaModels: string[] = [];
+            let ollamaDetail: Array<{ name: string; sizeVramMB: number }> = [];
             try {
               const ollamaRes = execSync('curl -s --max-time 1 http://localhost:11434/api/ps', { timeout: 2000 }).toString();
               const ollamaData = JSON.parse(ollamaRes);
               ollamaModels = (ollamaData.models ?? []).map((m: any) => m.name ?? m.model ?? '');
+              ollamaDetail = (ollamaData.models ?? []).map((m: any) => ({
+                name: m.name ?? m.model ?? '',
+                sizeVramMB: Math.round((m.size_vram ?? 0) / 1024 / 1024),
+              }));
+            } catch {}
+
+            // Disk info for /home
+            let disk = null;
+            try {
+              const dfOut = execSync('df -B1 /home/ram/.openclaw 2>/dev/null || df -B1 /home', { timeout: 1000 }).toString();
+              const line = dfOut.split('\n')[1]?.trim().split(/\s+/);
+              if (line) disk = { totalBytes: parseInt(line[1]), usedBytes: parseInt(line[2]), availBytes: parseInt(line[3]) };
             } catch {}
 
             const load1 = parseFloat(loadAvg[0]);
@@ -74,10 +102,13 @@ export default defineConfig({
             res.setHeader('Content-Type', 'application/json');
             res.setHeader('Access-Control-Allow-Origin', '*');
             res.end(JSON.stringify({
-              cpu: { loadAvg: loadAvg.slice(0, 3).map(parseFloat), count: cpuCount, pct: cpuPct },
+              cpu: { loadAvg: loadAvg.slice(0, 3).map(parseFloat), count: cpuCount, pct: cpuPct, model: cpuModel },
               mem: { totalBytes: memTotal, usedBytes: memUsed, pct: Math.round((memUsed / memTotal) * 100) },
               gpu,
+              gpuExtra,
               ollama: { models: ollamaModels, busy: ollamaModels.length > 0 },
+              ollamaDetail,
+              disk,
             }));
           } catch (e: any) {
             res.statusCode = 500;

@@ -1,5 +1,5 @@
 // Procedural pixel art sprite generator
-import { VisualState, HardwareState } from './types';
+import { VisualState, HardwareState, ActivityType, AgentAppearance } from './types';
 
 const CHAR_W = 16;
 const CHAR_H = 24;
@@ -17,10 +17,22 @@ export function drawCharacter(
   state: VisualState,
   frame: number,
   agentId?: string,
+  appearance?: AgentAppearance,
 ): void {
   const cx = x * s;
   const cy = y * s;
   ctx.save();
+
+  // Resolve colors — use appearance overrides if provided
+  const skinColor  = appearance?.skinTone  ?? '#D4A870';
+  const outfitColor = appearance?.outfitColor ?? color;
+  const hairColor  = appearance?.hairColor
+    ?? (agentId === 'analista' ? '#2A4A2A'
+      : agentId === 'bibliotecario' ? '#3A2060'
+      : agentId === 'rafael' ? '#A05010'
+      : '#2A1A0A');
+  const accessory  = appearance?.accessory
+    ?? (agentId === 'main' ? 'headset' : agentId === 'analista' ? 'glasses' : 'none');
 
   let bodyOffsetY = 0;
   let armOffset = 0;
@@ -61,15 +73,15 @@ export function drawCharacter(
   ctx.fillRect(cx + 9 * s, by + 18 * s, 3 * s, 4 * s);
 
   // Torso
-  ctx.fillStyle = color;
+  ctx.fillStyle = outfitColor;
   ctx.fillRect(cx + 4 * s, by + 10 * s, 9 * s, 8 * s);
 
   // Collar/shirt detail
-  ctx.fillStyle = lighten(color, 30);
+  ctx.fillStyle = lighten(outfitColor, 30);
   ctx.fillRect(cx + 7 * s, by + 10 * s, 3 * s, 2 * s);
 
   // Arms
-  ctx.fillStyle = color;
+  ctx.fillStyle = outfitColor;
   if (state === 'working') {
     ctx.fillRect(cx + 2 * s, by + 12 * s + armOffset, 2 * s, 5 * s);
     ctx.fillRect(cx + 13 * s, by + 12 * s - armOffset, 2 * s, 5 * s);
@@ -87,7 +99,7 @@ export function drawCharacter(
   }
 
   // Hands
-  ctx.fillStyle = '#D4A870';
+  ctx.fillStyle = skinColor;
   if (state === 'working') {
     ctx.fillRect(cx + 2 * s, by + 17 * s + armOffset, 2 * s, 2 * s);
     ctx.fillRect(cx + 13 * s, by + 17 * s - armOffset, 2 * s, 2 * s);
@@ -97,38 +109,47 @@ export function drawCharacter(
   }
 
   // Head
-  ctx.fillStyle = '#D4A870';
+  ctx.fillStyle = skinColor;
   ctx.fillRect(cx + 5 * s, by + 2 * s, 7 * s, 8 * s);
 
   // Neck
-  ctx.fillStyle = '#C49860';
+  ctx.fillStyle = darken(skinColor, 20);
   ctx.fillRect(cx + 7 * s, by + 10 * s, 3 * s, 1 * s);
 
-  // Hair — different styles per agent
-  const hairColor = agentId === 'analista' ? '#2A4A2A'
-                  : agentId === 'bibliotecario' ? '#3A2060'
-                  : agentId === 'rafael' ? '#A05010'
-                  : '#2A1A0A';
+  // Hair
   ctx.fillStyle = hairColor;
   ctx.fillRect(cx + 4 * s, by + 1 * s, 9 * s, 3 * s);
   ctx.fillRect(cx + 4 * s, by + 2 * s, 1 * s, 5 * s);
   ctx.fillRect(cx + 12 * s, by + 2 * s, 1 * s, 5 * s);
 
-  // Jarvis has headset
-  if (agentId === 'main') {
+  // Accessories
+  if (accessory === 'headset') {
     ctx.fillStyle = '#444';
     ctx.fillRect(cx + 3 * s, by + 2 * s, 11 * s, 1 * s);
     ctx.fillRect(cx + 3 * s, by + 2 * s, 1 * s, 3 * s);
     ctx.fillStyle = '#888';
     ctx.fillRect(cx + 3 * s, by + 4 * s, 2 * s, 2 * s);
-  }
-
-  // Analista has glasses
-  if (agentId === 'analista') {
+  } else if (accessory === 'glasses') {
     ctx.fillStyle = '#556';
     ctx.fillRect(cx + 5 * s, by + 5 * s, 3 * s, 2 * s);
     ctx.fillRect(cx + 9 * s, by + 5 * s, 3 * s, 2 * s);
     ctx.fillRect(cx + 8 * s, by + 6 * s, 1 * s, 1 * s);
+  } else if (accessory === 'hat') {
+    // Hat band
+    ctx.fillStyle = '#1A1A1A';
+    ctx.fillRect(cx + 4 * s, by + 1 * s, 9 * s, 3 * s);
+    // Hat brim
+    ctx.fillRect(cx + 3 * s, by + 4 * s, 11 * s, 1 * s);
+    // Hat top
+    ctx.fillRect(cx + 5 * s, by - 2 * s, 7 * s, 3 * s);
+  } else if (accessory === 'cap') {
+    // Cap body (rounded top)
+    ctx.fillStyle = '#333';
+    ctx.fillRect(cx + 4 * s, by + 1 * s, 9 * s, 3 * s);
+    ctx.fillRect(cx + 5 * s, by - 1 * s, 7 * s, 2 * s);
+    // Brim
+    ctx.fillRect(cx + 4 * s, by + 4 * s, 9 * s, 1 * s);
+    ctx.fillRect(cx + 13 * s, by + 4 * s, 2 * s, 1 * s);
   }
 
   // Eyes
@@ -174,6 +195,79 @@ export function drawCharacter(
   ctx.restore();
 }
 
+export function drawActivityIndicator(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  type: ActivityType,
+  _frame: number,
+): void {
+  const ix = x * s;
+  const iy = (y - 8) * s;
+  ctx.save();
+
+  // Background bubble
+  ctx.fillStyle = 'rgba(20,20,40,0.7)';
+  ctx.fillRect(ix - 1 * s, iy - 1 * s, 8 * s, 8 * s);
+
+  switch (type) {
+    case 'coffee': {
+      // Mug body
+      ctx.fillStyle = '#6A3A10';
+      ctx.fillRect(ix + 1 * s, iy + 2 * s, 5 * s, 4 * s);
+      // Mug handle
+      ctx.fillStyle = '#6A3A10';
+      ctx.fillRect(ix + 6 * s, iy + 3 * s, 1 * s, 2 * s);
+      // Steam
+      ctx.fillStyle = 'rgba(200,200,200,0.7)';
+      ctx.fillRect(ix + 2 * s, iy, 1 * s, 2 * s);
+      ctx.fillRect(ix + 4 * s, iy, 1 * s, 2 * s);
+      break;
+    }
+    case 'water': {
+      // Droplet
+      ctx.fillStyle = '#4488FF';
+      ctx.fillRect(ix + 2 * s, iy + 3 * s, 3 * s, 3 * s);
+      ctx.fillRect(ix + 3 * s, iy + 1 * s, 1 * s, 2 * s);
+      break;
+    }
+    case 'stretch': {
+      // Up arrows
+      ctx.fillStyle = '#88FFAA';
+      ctx.fillRect(ix + 2 * s, iy + 1 * s, 1 * s, 4 * s);
+      ctx.fillRect(ix + 1 * s, iy + 2 * s, 1 * s, 1 * s);
+      ctx.fillRect(ix + 3 * s, iy + 2 * s, 1 * s, 1 * s);
+      ctx.fillRect(ix + 5 * s, iy + 1 * s, 1 * s, 4 * s);
+      ctx.fillRect(ix + 4 * s, iy + 2 * s, 1 * s, 1 * s);
+      ctx.fillRect(ix + 6 * s, iy + 2 * s, 1 * s, 1 * s);
+      break;
+    }
+    case 'whiteboard': {
+      // Small pencil
+      ctx.fillStyle = '#FFEE88';
+      ctx.fillRect(ix + 1 * s, iy + 1 * s, 2 * s, 5 * s);
+      ctx.fillStyle = '#FF8844';
+      ctx.fillRect(ix + 1 * s, iy + 6 * s, 2 * s, 1 * s);
+      ctx.fillStyle = '#EEEEEE';
+      ctx.fillRect(ix + 1 * s, iy, 2 * s, 1 * s);
+      break;
+    }
+    case 'meeting': {
+      // Tiny table
+      ctx.fillStyle = '#8A6040';
+      ctx.fillRect(ix + 1 * s, iy + 3 * s, 5 * s, 1 * s);
+      ctx.fillRect(ix + 1 * s, iy + 4 * s, 1 * s, 2 * s);
+      ctx.fillRect(ix + 5 * s, iy + 4 * s, 1 * s, 2 * s);
+      // Seats
+      ctx.fillStyle = '#555';
+      ctx.fillRect(ix + 1 * s, iy + 1 * s, 2 * s, 1 * s);
+      ctx.fillRect(ix + 4 * s, iy + 1 * s, 2 * s, 1 * s);
+      break;
+    }
+  }
+
+  ctx.restore();}
+
 function drawZzz(ctx: CanvasRenderingContext2D, x: number, y: number): void {
   ctx.save();
   ctx.fillStyle = '#9090CC';
@@ -197,6 +291,7 @@ export function drawDesk(
   color: string,
   label: string,
   agentId?: string,
+  _appearance?: AgentAppearance,
 ): void {
   const dx = x * s;
   const dy = (y + 14) * s;

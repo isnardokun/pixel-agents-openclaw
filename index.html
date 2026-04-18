@@ -182,6 +182,90 @@
     #agent-panel::-webkit-scrollbar { width: 4px; }
     #agent-panel::-webkit-scrollbar-track { background: #111; }
     #agent-panel::-webkit-scrollbar-thumb { background: #333; border-radius: 2px; }
+
+    /* ── Appearance swatches ────────────────────────────────────────────── */
+    .appearance-row {
+      display: flex; align-items: center; gap: 6px; margin-bottom: 6px;
+    }
+    .appearance-row .info-label { flex-shrink: 0; width: 44px; font-size: 10px; color: #666688; }
+    .swatch-row { display: flex; flex-wrap: wrap; gap: 3px; }
+    .swatch {
+      width: 12px; height: 12px;
+      border-radius: 2px;
+      border: 2px solid transparent;
+      cursor: pointer; padding: 0;
+      flex-shrink: 0;
+    }
+    .swatch:hover { border-color: rgba(255,255,255,0.5); }
+    .swatch-selected { border-color: #ffffff !important; }
+    .accessory-row { display: flex; gap: 3px; flex-wrap: wrap; }
+    .acc-btn {
+      background: #222236; border: 1px solid #333;
+      color: #aaa; font-size: 12px; cursor: pointer;
+      padding: 2px 5px; border-radius: 3px;
+    }
+    .acc-btn:hover { background: #2a2a44; }
+    .acc-selected { border-color: #4A90D9; background: #1a2a3e; }
+
+    /* ── Hardware modal ─────────────────────────────────────────────────── */
+    #hardware-modal {
+      display: none;
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.6);
+      z-index: 30;
+      align-items: center;
+      justify-content: center;
+    }
+    .hw-modal-content {
+      background: #12121e;
+      border: 1px solid #2a2a44;
+      border-radius: 8px;
+      width: 480px;
+      max-height: 85vh;
+      overflow-y: auto;
+      font-family: 'Courier New', monospace;
+      font-size: 12px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.8);
+    }
+    .hw-modal-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 14px;
+      background: #1a1a30;
+      border-bottom: 1px solid #2a2a44;
+      font-size: 13px; font-weight: bold; color: #9999cc;
+      position: sticky; top: 0; z-index: 1;
+    }
+    #hw-modal-close {
+      background: none; border: none; color: #888; font-size: 18px;
+      cursor: pointer; padding: 0 4px;
+    }
+    #hw-modal-close:hover { color: #ccc; }
+    .hw-section {
+      padding: 10px 14px;
+      border-bottom: 1px solid #1e1e30;
+    }
+    .hw-section:last-child { border-bottom: none; }
+    .hw-section-title {
+      font-size: 9px; color: #5566aa; text-transform: uppercase;
+      letter-spacing: 1px; margin-bottom: 6px; font-weight: bold;
+    }
+    .hw-row {
+      display: flex; justify-content: space-between;
+      margin-bottom: 3px; color: #778899;
+    }
+    .hw-label { color: #556677; }
+    .hw-label-sm { font-size: 10px; color: #7788aa; word-break: break-all; max-width: 280px; }
+    .hw-val { color: #aabbdd; }
+    .hw-val-sm { font-size: 10px; color: #9aabcc; word-break: break-all; max-width: 260px; text-align: right; }
+    .hw-offline { color: #444455; font-style: italic; font-size: 11px; }
+    .hw-bar {
+      background: #1e1e38; border-radius: 2px; height: 6px;
+      margin: 4px 0 6px; overflow: hidden;
+    }
+    .hw-bar-fill { height: 100%; border-radius: 2px; transition: width 0.3s; }
+    .hw-modal-content::-webkit-scrollbar { width: 4px; }
+    .hw-modal-content::-webkit-scrollbar-track { background: #111; }
+    .hw-modal-content::-webkit-scrollbar-thumb { background: #333; border-radius: 2px; }
   </style>
 </head>
 <body>
@@ -238,6 +322,22 @@
     <div class="panel-section">
       <h3>Activity</h3>
       <div id="panel-activity">—</div>
+    </div>
+
+    <div class="panel-section">
+      <h3>Appearance</h3>
+      <div id="panel-appearance-section"></div>
+    </div>
+  </div>
+
+  <!-- Hardware detail modal -->
+  <div id="hardware-modal">
+    <div class="hw-modal-content">
+      <div class="hw-modal-header">
+        <span>&#9881; SYSTEM MONITOR</span>
+        <button id="hw-modal-close">&#215;</button>
+      </div>
+      <div id="hw-modal-body"></div>
     </div>
   </div>
 

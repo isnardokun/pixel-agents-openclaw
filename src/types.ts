@@ -2,6 +2,26 @@ export type AgentId = string;  // any agent ID from the gateway
 
 export type VisualState = 'idle' | 'working' | 'reading' | 'delivering' | 'error' | 'sleeping';
 
+export type ActivityType = 'coffee' | 'water' | 'stretch' | 'whiteboard' | 'meeting';
+
+export interface AgentActivity {
+  type: ActivityType;
+  startedAt: number;      // ms timestamp
+  walkMs: number;         // 3000ms — time to walk there and back
+  stayMs: number;         // 8000–14000ms — time at activity
+  targetX: number;        // logical canvas X destination
+  targetY: number;        // logical canvas Y destination
+  deskX: number;          // agent's desk X (to return to)
+  deskY: number;          // agent's desk Y
+}
+
+export interface AgentAppearance {
+  hairColor: string;      // hex, e.g. '#2A1A0A'
+  outfitColor: string;    // hex — overrides the character's shirt/body color
+  skinTone: string;       // hex, e.g. '#D4A870'
+  accessory: 'none' | 'glasses' | 'headset' | 'hat' | 'cap';
+}
+
 export interface CronJobState {
   name: string;
   status: string;
@@ -13,10 +33,13 @@ export interface CronJobState {
 }
 
 export interface HardwareState {
-  cpu: { loadAvg: number[]; count: number; pct: number };
+  cpu: { loadAvg: number[]; count: number; pct: number; model?: string };
   mem: { totalBytes: number; usedBytes: number; pct: number };
   gpu: { name: string; utilPct: number; memUsedMB: number; memTotalMB: number; tempC: number } | null;
+  gpuExtra?: { powerW: number; clockGrMhz: number; clockMemMhz: number } | null;
   ollama: { models: string[]; busy: boolean };
+  ollamaDetail?: Array<{ name: string; sizeVramMB: number }>;
+  disk?: { totalBytes: number; usedBytes: number; availBytes: number } | null;
 }
 
 export interface Bubble {
@@ -36,4 +59,5 @@ export interface AgentState {
   cronJobs: CronJobState[];
   bubble: Bubble | null;
   tokenUsage: { input: number; output: number };
+  activity: AgentActivity | null;
 }

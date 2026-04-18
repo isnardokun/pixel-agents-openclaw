@@ -3,7 +3,7 @@
 import { AgentTracker } from './agents';
 
 import {
-  drawCharacter, drawDesk,
+  drawCharacter, drawDesk, drawActivityIndicator,
   drawServerRack, drawWhiteboard, drawCorkboard, drawBookshelf,
   drawFilingCabinet, drawCoffeeStation, drawPlant, drawMeetingTable,
   drawWaterCooler, drawCeilingLight, drawClock,
@@ -11,12 +11,37 @@ import {
   SPRITE_SIZE,
 } from './sprites';
 import { drawBubble } from './bubbles';
-import { initPanel, showPanel, hidePanel, updatePanel } from './panel';
+import { initPanel, showPanel, hidePanel, updatePanel, showHardwarePanel } from './panel';
+import { loadAppearances } from './appearance';
+import type { AgentAppearance, AgentActivity } from './types';
 
 const CANVAS_W = 360;
 const CANVAS_H = 280;
 const S = SPRITE_SIZE.scale;
 const WORK_FRAME_RATE = 0.25;
+
+function agentActivityPos(activity: AgentActivity, now: number): { x: number; y: number } {
+  const { startedAt, walkMs, stayMs, targetX, targetY, deskX, deskY } = activity;
+  const elapsed = now - startedAt;
+
+  if (walkMs === 0) {
+    // stretch — stays at desk
+    return { x: deskX, y: deskY };
+  }
+
+  if (elapsed < walkMs) {
+    // walking there
+    const t = elapsed / walkMs;
+    return { x: Math.round(deskX + (targetX - deskX) * t), y: Math.round(deskY + (targetY - deskY) * t) };
+  }
+  if (elapsed < walkMs + stayMs) {
+    // at activity
+    return { x: targetX, y: targetY };
+  }
+  // walking back
+  const t = (elapsed - walkMs - stayMs) / walkMs;
+  return { x: Math.round(targetX + (deskX - targetX) * t), y: Math.round(targetY + (deskY - targetY) * t) };
+}
 
 export class Renderer {
   private canvas: HTMLCanvasElement;
@@ -28,6 +53,7 @@ export class Renderer {
   private bgCache: HTMLCanvasElement | null = null;
   private lastBgFrame = -1;
   private selectedAgentId: string | null = null;
+  private appearances = new Map<string, AgentAppearance>();
 
   constructor(canvas: HTMLCanvasElement, tracker: AgentTracker) {
     this.canvas = canvas;
@@ -40,6 +66,12 @@ export class Renderer {
     canvas.style.height = `${CANVAS_H * S}px`;
     canvas.style.imageRendering = 'pixelated';
     this.ctx.imageSmoothingEnabled = false;
+
+    this.appearances = loadAppearances();
+    document.addEventListener('appearance-changed', (e: Event) => {
+      const ce = e as CustomEvent<{ agentId: string; appearance: AgentAppearance }>;
+      this.appearances.set(ce.detail.agentId, ce.detail.appearance);
+    });
 
     initPanel(() => { this.selectedAgentId = null; });
     canvas.addEventListener('click', this.handleClick);
@@ -80,29 +112,44 @@ export class Renderer {
     const agents  = this.tracker.getAll();
     const agentMap = new Map(agents.map(a => [a.id, a]));
 
+    const now = Date.now();
     for (const layout of layouts) {
       const agent = agentMap.get(layout.id);
       if (!agent) continue;
 
-      drawDesk(ctx, layout.deskX, layout.deskY, layout.color, layout.label, layout.id);
+      const appearance = this.appearances.get(layout.id);
+      drawDesk(ctx, layout.deskX, layout.deskY, layout.color, layout.label, layout.id, appearance);
 
       const animFrame = this.getAnimFrame(agent.visualState);
-      drawCharacter(ctx, layout.deskX, layout.deskY, layout.color, layout.secondaryColor,
-        agent.visualState, animFrame, layout.id);
 
-      this.drawStatusDot(ctx, layout.deskX, layout.deskY, agent.visualState);
+      if (agent.activity) {
+        const pos = agentActivityPos(agent.activity, now);
+        // Draw character at activity position
+        drawCharacter(ctx, pos.x, pos.y, layout.color, layout.secondaryColor,
+          'working', animFrame, layout.id, appearance);
+        // Draw activity indicator above head
+        drawActivityIndicator(ctx, pos.x, pos.y, agent.activity.type, this.frame);
+        // Bubble follows the agent
+        if (agent.bubble) {
+          drawBubble(ctx, pos.x, pos.y, agent.bubble.text, agent.bubble.type);
+        }
+      } else {
+        drawCharacter(ctx, layout.deskX, layout.deskY, layout.color, layout.secondaryColor,
+          agent.visualState, animFrame, layout.id, appearance);
+        this.drawStatusDot(ctx, layout.deskX, layout.deskY, agent.visualState);
 
-      // Selection highlight
+        if (agent.bubble) {
+          drawBubble(ctx, layout.deskX, layout.deskY, agent.bubble.text, agent.bubble.type);
+        }
+      }
+
+      // Selection highlight (always at desk position for consistency)
       if (this.selectedAgentId === layout.id) {
         ctx.strokeStyle = '#FFFFFF';
         ctx.lineWidth = 2;
         ctx.globalAlpha = 0.6 + 0.3 * Math.sin(this.frame * 0.4);
         ctx.strokeRect((layout.deskX - 6) * S, (layout.deskY - 2) * S, 30 * S, 54 * S);
         ctx.globalAlpha = 1;
-      }
-
-      if (agent.bubble) {
-        drawBubble(ctx, layout.deskX, layout.deskY, agent.bubble.text, agent.bubble.type);
       }
 
       // Refresh panel if this is the selected agent
@@ -139,18 +186,26 @@ export class Renderer {
 
   private handleClick = (e: MouseEvent): void => {
     const { lx, ly } = this.logicalPos(e);
+
+    // Check if click hits the hardware panel area
+    if (lx >= 4 && lx <= 56 && ly >= 105 && ly <= 190) {
+      showHardwarePanel(this.tracker.getHardware());
+      return;
+    }
+
     const id = this.hitAgent(lx, ly);
     if (!id) { hidePanel(); this.selectedAgentId = null; return; }
 
     this.selectedAgentId = id;
     const agent = this.tracker.getAll().find(a => a.id === id);
     if (!agent) return;
-    showPanel(agent, this.tracker.getConfig(id));
+    showPanel(agent, this.tracker.getConfig(id), this.appearances.get(id));
   };
 
   private handleMouseMove = (e: MouseEvent): void => {
     const { lx, ly } = this.logicalPos(e);
-    this.canvas.style.cursor = this.hitAgent(lx, ly) ? 'pointer' : 'default';
+    const hwHit = lx >= 4 && lx <= 56 && ly >= 105 && ly <= 190;
+    this.canvas.style.cursor = (hwHit || this.hitAgent(lx, ly)) ? 'pointer' : 'default';
   };
 
   // ── animation ─────────────────────────────────────────────────────────────

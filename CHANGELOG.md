@@ -109,3 +109,42 @@ Detection priority chain is now:
 - `CronJobState.lastRunAtMs` field — stored for overdue detection
 - `HardwareState` type in `types.ts`
 - Hardware polled every 10 seconds; stops when gateway disconnects
+
+---
+
+## [1.3.0] — 2026-04-18
+
+### Added
+
+**Idle activities (amenidades)**
+- Idle/sleeping agents spontaneously get up and do things every ~15 seconds (20% chance per tick)
+- Activities: `coffee` (walk to coffee station), `water` (walk to water cooler), `stretch` (arms up at desk), `whiteboard` (walk to whiteboard), `meeting` (walk to meeting table)
+- Smooth linear interpolation walking animation between desk and destination
+- Pixel-art activity indicator above head: ☕ mug with steam, 💧 droplet, ↑↑ arrows, ✏ pencil, tiny table
+- Desk stays visible (empty) while agent is away; agent returns after 8–14 seconds
+- Activity system stops when gateway disconnects
+
+**Character appearance customization**
+- Click any agent → panel now includes "Appearance" section
+- Customizable: hair color (8 swatches), outfit color (8 swatches), skin tone (4 tones), accessory
+- Accessories: none, glasses, headset, top hat, baseball cap
+- Changes are instant — character redraws on next frame
+- Preferences saved to `localStorage` — persist across sessions
+- New file `src/appearance.ts` with `loadAppearances()`, `saveAppearance()`, `getAppearance()`
+
+**Hardware detail modal**
+- Click the hardware monitoring panel (left wall, below server rack) → opens full system monitor overlay
+- Shows: CPU model name, core count, load averages, usage bar
+- RAM: used/total in GB, percentage bar
+- GPU: utilization bar, VRAM bar, temperature, power draw (W), core/mem clock (MHz)
+- Ollama: each loaded model with its VRAM usage in MB
+- Disk: `.openclaw` directory — used/total/available
+- Bars color-coded: green → amber → red at configurable thresholds
+- `/api/hardware` endpoint expanded with `cpuModel`, `gpuExtra`, `ollamaDetail`, `disk`
+
+### Changed
+
+- `drawCharacter()` now accepts optional `AgentAppearance` as 9th parameter
+- `HardwareState` type extended with `cpu.model`, `gpuExtra`, `ollamaDetail`, `disk`
+- `AgentState` extended with `activity: AgentActivity | null`
+- Hardware panel area (x=4–56, y=105–190 logical) is now clickable (cursor: pointer)
