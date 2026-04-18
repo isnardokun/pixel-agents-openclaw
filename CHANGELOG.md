@@ -45,3 +45,31 @@ This project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Status bar** — live clock, next scheduled cron job, agent health dots
 - **Status dot** with pulse animation for working/error states
 - TypeScript, Vite 6, strict mode throughout
+
+---
+
+## [1.1.0] — 2026-04-18
+
+### Added
+
+- **Dynamic multi-agent layout** — auto-grid for any number of agents; positions computed from gateway `health` response, no longer hardcoded to 4 slots
+- **Agent color pool** — 16 distinct colors assigned deterministically by agent ID; known agents (main, analista, rafael, bibliotecario) keep their original colors
+- **Click-to-inspect panel** — click any agent to open a side panel showing:
+  - Current status badge (working / idle / sleeping / error / …)
+  - Auth profile and provider (e.g. `google:default`)
+  - All available models from `models.json`
+  - Every scheduled cron task with last status, next run time, duration, and error count
+  - Consecutive error badge with red highlight
+  - Last activity timestamp ("3m ago")
+- **Hover cursor** — `pointer` cursor when hovering over an agent
+- **Selection highlight** — pulsing white outline around the selected agent
+- **`/api/agents` Vite proxy** — reads `~/.openclaw/agents/*/agent/` directories to serve config data (auth profiles, models) without requiring elevated gateway scopes
+- **`layout.ts`** — new module with `computeLayout()` grid engine and `agentColor()` stable color assignment
+- **`panel.ts`** — new module handling the HTML detail panel lifecycle (show / hide / live update)
+- **Floor mats** — color-coded desk mats derived dynamically from layout positions
+
+### Changed
+
+- `types.ts` — `AgentId` is now `string` (open), not a fixed union; `AgentState` includes `secondaryColor`
+- `agents.ts` — agents discovered dynamically from gateway health; `getLayouts()` replaces hardcoded `AGENT_VISUALS`; fetches `/api/agents` on connect
+- `renderer.ts` — uses `tracker.getLayouts()` per frame; click + mousemove handlers added

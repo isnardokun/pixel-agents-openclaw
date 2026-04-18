@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Pixel Agents — OpenClaw</title>
   <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
 
     body {
       background: #1a1a2e;
@@ -32,81 +32,156 @@
       padding: 4px 12px;
       border-radius: 4px;
     }
+    #status.connected    { color: #33cc33; background: rgba(50,200,50,0.1); }
+    #status.disconnected { color: #cc8833; background: rgba(200,130,50,0.1); }
 
-    #status.connected {
-      color: #33cc33;
-      background: rgba(50, 200, 50, 0.1);
-    }
-
-    #status.disconnected {
-      color: #cc8833;
-      background: rgba(200, 130, 50, 0.1);
-    }
-
+    /* ── Setup panel ────────────────────────────────────────────────────── */
     #setup {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 12px;
+      display: flex; flex-direction: column; align-items: center; gap: 12px;
       padding: 24px;
-      background: rgba(40, 40, 60, 0.8);
-      border: 1px solid #444;
-      border-radius: 8px;
+      background: rgba(40,40,60,0.8);
+      border: 1px solid #444; border-radius: 8px;
     }
-
-    #setup label {
-      font-size: 13px;
-      color: #aaa;
-    }
-
+    #setup label { font-size: 13px; color: #aaa; }
     #token-input {
-      background: #2a2a3e;
-      border: 1px solid #555;
-      color: #ddd;
-      padding: 8px 12px;
-      font-family: monospace;
-      font-size: 13px;
-      width: 320px;
-      border-radius: 4px;
+      background: #2a2a3e; border: 1px solid #555; color: #ddd;
+      padding: 8px 12px; font-family: monospace; font-size: 13px;
+      width: 320px; border-radius: 4px;
     }
-
-    #token-input:focus {
-      outline: none;
-      border-color: #4A90D9;
-    }
-
+    #token-input:focus { outline: none; border-color: #4A90D9; }
     #connect-btn {
-      background: #4A90D9;
-      color: #fff;
-      border: none;
-      padding: 8px 24px;
-      font-family: monospace;
-      font-size: 14px;
-      cursor: pointer;
-      border-radius: 4px;
-      letter-spacing: 1px;
+      background: #4A90D9; color: #fff; border: none;
+      padding: 8px 24px; font-family: monospace; font-size: 14px;
+      cursor: pointer; border-radius: 4px; letter-spacing: 1px;
+    }
+    #connect-btn:hover { background: #5BA0E9; }
+    .hint {
+      font-size: 11px; color: #666; margin-top: 8px;
+      max-width: 400px; text-align: center; line-height: 1.5;
     }
 
-    #connect-btn:hover {
-      background: #5BA0E9;
-    }
-
+    /* ── Canvas ─────────────────────────────────────────────────────────── */
     #office {
       display: none;
-      border: 2px solid #333;
-      border-radius: 4px;
-      image-rendering: pixelated;
-      image-rendering: crisp-edges;
+      border: 2px solid #333; border-radius: 4px;
+      image-rendering: pixelated; image-rendering: crisp-edges;
     }
 
-    .hint {
-      font-size: 11px;
-      color: #666;
-      margin-top: 8px;
-      max-width: 400px;
-      text-align: center;
-      line-height: 1.5;
+    /* ── Agent detail panel ─────────────────────────────────────────────── */
+    #panel-backdrop {
+      display: none;
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.3);
+      z-index: 10;
     }
+
+    #agent-panel {
+      display: none;
+      position: fixed;
+      top: 50%; right: 0;
+      transform: translateY(-50%);
+      z-index: 20;
+      width: 300px;
+      max-height: 90vh;
+      overflow-y: auto;
+      flex-direction: column;
+      background: #18182c;
+      border: 1px solid #333;
+      border-right: none;
+      border-radius: 8px 0 0 8px;
+      box-shadow: -4px 0 24px rgba(0,0,0,0.6);
+      font-family: 'Courier New', monospace;
+      font-size: 12px;
+    }
+
+    .panel-header {
+      display: flex; align-items: center; gap: 8px;
+      padding: 12px 14px 10px;
+      background: #1e1e38;
+      border-bottom: 1px solid #2a2a44;
+      position: sticky; top: 0; z-index: 1;
+    }
+    .panel-header-text { flex: 1; min-width: 0; }
+    #panel-agent-name {
+      font-size: 14px; font-weight: bold; color: #ccccee;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    #panel-agent-id { font-size: 10px; color: #666688; margin-top: 2px; }
+    #panel-close-btn {
+      background: none; border: none; color: #888; font-size: 18px;
+      cursor: pointer; line-height: 1; padding: 0 4px; flex-shrink: 0;
+    }
+    #panel-close-btn:hover { color: #ccc; }
+
+    .status-badge {
+      display: inline-block;
+      padding: 1px 7px; border-radius: 10px;
+      font-size: 10px; font-weight: bold;
+      color: #fff; text-transform: uppercase; letter-spacing: 0.5px;
+      margin-top: 4px;
+    }
+
+    .panel-section {
+      padding: 10px 14px;
+      border-bottom: 1px solid #222236;
+    }
+    .panel-section:last-child { border-bottom: none; }
+    .panel-section h3 {
+      font-size: 10px; color: #5566aa; text-transform: uppercase;
+      letter-spacing: 1px; margin-bottom: 7px; font-weight: bold;
+    }
+
+    .info-row { display: flex; justify-content: space-between; margin-bottom: 4px; }
+    .info-label { color: #666688; }
+    .info-value { color: #aabbdd; text-align: right; word-break: break-all; max-width: 160px; }
+
+    #panel-models-list {
+      color: #778899; font-size: 10px; line-height: 1.6;
+      word-break: break-word;
+    }
+
+    /* Cron jobs */
+    .cron-job {
+      background: #1e1e32;
+      border: 1px solid #2a2a44;
+      border-radius: 4px;
+      padding: 7px 9px;
+      margin-bottom: 6px;
+    }
+    .cron-job:last-child { margin-bottom: 0; }
+    .cron-job.job-error   { border-color: #553333; background: #1e1522; }
+    .cron-job.job-ok      { border-color: #223322; }
+    .cron-job.job-neutral { border-color: #2a2a3a; }
+
+    .job-header {
+      display: flex; align-items: center; gap: 6px; margin-bottom: 3px;
+    }
+    .job-name { color: #bbccdd; font-size: 11px; flex: 1; font-weight: bold; }
+    .job-status {
+      font-size: 9px; text-transform: uppercase; letter-spacing: 0.5px;
+      color: #556677; background: #222; padding: 1px 5px; border-radius: 3px;
+    }
+    .job-error .job-status { color: #ff8888; background: #330000; }
+    .job-ok    .job-status { color: #88ff88; background: #002200; }
+
+    .err-badge {
+      font-size: 9px; background: #cc0000; color: #fff;
+      padding: 1px 5px; border-radius: 3px;
+    }
+    .job-meta { font-size: 10px; color: #445566; }
+    .job-summary {
+      font-size: 10px; color: #7788aa; margin-top: 3px;
+      line-height: 1.4; font-style: italic;
+    }
+
+    .panel-empty { color: #444455; font-style: italic; font-size: 11px; }
+
+    #panel-activity { color: #556677; font-size: 11px; }
+
+    /* Scrollbar styling for panel */
+    #agent-panel::-webkit-scrollbar { width: 4px; }
+    #agent-panel::-webkit-scrollbar-track { background: #111; }
+    #agent-panel::-webkit-scrollbar-thumb { background: #333; border-radius: 2px; }
   </style>
 </head>
 <body>
@@ -115,15 +190,56 @@
 
   <div id="setup">
     <label>Gateway Token (from openclaw.json)</label>
-    <input type="password" id="token-input" placeholder="Enter gateway auth token..." />
+    <input type="password" id="token-input" placeholder="Enter gateway auth token…" />
     <button id="connect-btn">CONNECT</button>
     <div class="hint">
-      Find your token in <code>~/.openclaw/openclaw.json</code> &rarr; <code>gateway.auth.token</code><br>
-      Or pass it via URL: <code>?token=YOUR_TOKEN</code>
+      Token found automatically in dev mode.<br>
+      Or pass via URL: <code>?token=YOUR_TOKEN</code>
     </div>
   </div>
 
   <canvas id="office"></canvas>
+
+  <!-- Agent detail panel -->
+  <div id="panel-backdrop"></div>
+  <div id="agent-panel" role="dialog" aria-label="Agent details">
+    <div class="panel-header">
+      <div class="panel-header-text">
+        <div id="panel-agent-name">Agent</div>
+        <div id="panel-agent-id">id</div>
+        <div id="panel-status-badge"></div>
+      </div>
+      <button id="panel-close-btn" title="Close">×</button>
+    </div>
+
+    <div class="panel-section">
+      <h3>Configuration</h3>
+      <div class="info-row">
+        <span class="info-label">Auth profile</span>
+        <span class="info-value" id="panel-model">—</span>
+      </div>
+      <div class="info-row">
+        <span class="info-label">Provider</span>
+        <span class="info-value" id="panel-provider">—</span>
+      </div>
+      <div class="info-row" style="flex-direction:column; gap:3px;">
+        <span class="info-label">Available models</span>
+        <div id="panel-models-list">—</div>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <h3>Scheduled Tasks</h3>
+      <div id="panel-cron-section">
+        <p class="panel-empty">Loading…</p>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <h3>Activity</h3>
+      <div id="panel-activity">—</div>
+    </div>
+  </div>
 
   <script type="module" src="/src/main.ts"></script>
 </body>
