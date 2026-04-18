@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pixel Agents — OpenClaw</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: #1a1a2e;
+      color: #e0e0e0;
+      font-family: 'Courier New', monospace;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      overflow: hidden;
+    }
+
+    h1 {
+      font-size: 18px;
+      color: #8888cc;
+      margin-bottom: 8px;
+      letter-spacing: 2px;
+    }
+
+    #status {
+      font-size: 12px;
+      margin-bottom: 12px;
+      padding: 4px 12px;
+      border-radius: 4px;
+    }
+
+    #status.connected {
+      color: #33cc33;
+      background: rgba(50, 200, 50, 0.1);
+    }
+
+    #status.disconnected {
+      color: #cc8833;
+      background: rgba(200, 130, 50, 0.1);
+    }
+
+    #setup {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      padding: 24px;
+      background: rgba(40, 40, 60, 0.8);
+      border: 1px solid #444;
+      border-radius: 8px;
+    }
+
+    #setup label {
+      font-size: 13px;
+      color: #aaa;
+    }
+
+    #token-input {
+      background: #2a2a3e;
+      border: 1px solid #555;
+      color: #ddd;
+      padding: 8px 12px;
+      font-family: monospace;
+      font-size: 13px;
+      width: 320px;
+      border-radius: 4px;
+    }
+
+    #token-input:focus {
+      outline: none;
+      border-color: #4A90D9;
+    }
+
+    #connect-btn {
+      background: #4A90D9;
+      color: #fff;
+      border: none;
+      padding: 8px 24px;
+      font-family: monospace;
+      font-size: 14px;
+      cursor: pointer;
+      border-radius: 4px;
+      letter-spacing: 1px;
+    }
+
+    #connect-btn:hover {
+      background: #5BA0E9;
+    }
+
+    #office {
+      display: none;
+      border: 2px solid #333;
+      border-radius: 4px;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+
+    .hint {
+      font-size: 11px;
+      color: #666;
+      margin-top: 8px;
+      max-width: 400px;
+      text-align: center;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <h1>PIXEL AGENTS</h1>
+  <div id="status" class="disconnected">Not connected</div>
+
+  <div id="setup">
+    <label>Gateway Token (from openclaw.json)</label>
+    <input type="password" id="token-input" placeholder="Enter gateway auth token..." />
+    <button id="connect-btn">CONNECT</button>
+    <div class="hint">
+      Find your token in <code>~/.openclaw/openclaw.json</code> &rarr; <code>gateway.auth.token</code><br>
+      Or pass it via URL: <code>?token=YOUR_TOKEN</code>
+    </div>
+  </div>
+
+  <canvas id="office"></canvas>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

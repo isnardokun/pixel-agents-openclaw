@@ -1,0 +1,24 @@
+{
+  "name": "pixel-agents-openclaw",
+  "version": "1.0.0",
+  "description": "Pixel-art office visualization for OpenClaw multi-agent systems",
+  "type": "module",
+  "private": false,
+  "keywords": ["openclaw", "pixel-art", "agents", "visualization", "canvas", "vite"],
+  "author": "isnardokun",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/isnardokun/pixel-agents-openclaw.git"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.0",
+    "vite": "^6.0.0",
+    "ws": "^8.20.0"
+  }
+}
